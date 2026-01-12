@@ -199,9 +199,9 @@ def apply_float_colormap(img: torch.Tensor, colormap: str = "turbo") -> torch.Te
 
 def apply_depth_colormap(
     depth: torch.Tensor,
-    acc: torch.Tensor = None,
-    near_plane: float = None,
-    far_plane: float = None,
+    acc: torch.Tensor | None = None,
+    near_plane: float | None = None,
+    far_plane: float | None = None,
 ) -> torch.Tensor:
     """Converts a depth image to color for easier analysis.
 
@@ -222,3 +222,11 @@ def apply_depth_colormap(
     if acc is not None:
         img = img * acc + (1.0 - acc)
     return img
+
+def normalize_array(array: np.ndarray):
+    sqrd_arr = array ** 2
+    arr_norm = sqrd_arr.sum() ** 0.5
+    if arr_norm != 0.0:
+        return array / arr_norm 
+    else:
+        return array

@@ -35,8 +35,8 @@ class Splats(torch.nn.ParameterDict):
     assert all(l == lengths[0] for l in lengths), "All splats_layer values must have the same dim 0 length"
     super().__init__(splats)
   
-  def get_range(self, index_range):
-    return Splats({key: torch.nn.Parameter(params[index_range.to_slice()], requires_grad=params.requires_grad) for key, params in self.items()})
+  def get_range(self, indices):
+    return Splats({key: torch.nn.Parameter(params[indices], requires_grad=params.requires_grad) for key, params in self.items()})
 
   def extract_indices(self, indices: torch.Tensor):
     return Splats({key: torch.nn.Parameter(params[indices], requires_grad=params.requires_grad) for key, params in self.items()})
@@ -106,6 +106,10 @@ class Splats(torch.nn.ParameterDict):
     splats = Splats(dic)
 
     return splats
+  
+  @property
+  def n_gaussians(self):
+    return self["means"].shape[0]
   
 def cat(params_0: torch.nn.ParameterDict, params_1: torch.nn.ParameterDict):
   assert set(params_0.keys()) == set(params_1.keys()), "Both ParameterDicts must have the same keys."

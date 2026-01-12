@@ -8,5 +8,7 @@ __pycache__/
 
 **/tests/*
 
+**/eval/*
+
 **/metrics/*
 *.txt

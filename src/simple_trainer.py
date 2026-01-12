@@ -17,8 +17,8 @@ import tqdm
 import tyro
 import viser
 import yaml
-from datasets.colmap import Dataset, Parser
-from datasets.traj import (
+from .datasets.colmap import Dataset, Parser
+from .datasets.traj import (
     generate_ellipse_path_z,
     generate_interpolated_path,
     generate_spiral_path,
@@ -30,7 +30,6 @@ from torch.utils.tensorboard import SummaryWriter
 from torchmetrics.image import PeakSignalNoiseRatio, StructuralSimilarityIndexMeasure
 from torchmetrics.image.lpip import LearnedPerceptualImagePatchSimilarity
 from typing_extensions import Literal, assert_never
-from utils.utils import AppearanceOptModule, CameraOptModule, knn, rgb_to_sh, set_random_seed
 
 from gsplat import export_splats
 from gsplat.compression import PngCompression
@@ -38,10 +37,12 @@ from gsplat.distributed import cli
 from gsplat.optimizers import SelectiveAdam
 from gsplat.rendering import rasterization
 from gsplat.strategy import DefaultStrategy, MCMCStrategy
-from gsplat_viewer import GsplatViewer, GsplatRenderTabState
+from .gsplat_viewer import GsplatViewer, GsplatRenderTabState
 from nerfview import CameraState, RenderTabState, apply_float_colormap
 
-from splats import TrainingSplatsLayer, custom_deepcopy
+from .utils import AppearanceOptModule, CameraOptModule, knn, rgb_to_sh, set_random_seed
+from .splats import Splats, TrainingSplatsLayer, custom_deepcopy
+from .tree_construction import build_tree
   
 @dataclass
 class Config:
@@ -93,6 +94,8 @@ class Config:
     save_ply: bool = False
     # Whether to save ply file (storage size can be large)
     save_pt: bool = True
+    # Tree chunk size
+    chunk_size: int = 50_000
     # Steps to save the model as ply
     ply_steps: List[int] = field(default_factory=lambda: [7_000, 30_000])
     # Whether to disable video generation during training and evaluation
@@ -846,6 +849,8 @@ class Runner:
                 )
             if step in [i - 1 for i in cfg.ply_steps] or step == max_steps - 1 and self.cfg.save_pt:
                 torch.save(self.splats, f"{self.pt_dir}/splats_{step}.pt")
+            if step == max_steps - 1:
+                build_tree(Splats(self.splats), self.cfg.chunk_size, save=True, dir=f"{self.result_dir}/octree")
 
 
             # Turn Gradients into Sparse Tensor before running optimizer
@@ -876,6 +881,7 @@ class Runner:
             # optimize
             for optimizer in self.optimizers.values():
                 if cfg.visible_adam:
+                    self.splats.freeze(optimizer)
                     optimizer.step(visibility_mask)
                 else:
                     self.splats.freeze(optimizer)
@@ -1092,7 +1098,6 @@ class Runner:
                     f"Size: {stats['size_mb']:.2f} MB "
                     f"Memory allocated : {stats['mem_allocated']} MB "
                     f"Memory reserved : {stats['mem_reserved']} MB "
-                    # f" Flip: {stats['flip']:.4f}"
                 )
             else:
                 print(
@@ -1105,7 +1110,6 @@ class Runner:
                     f"Size: {stats['size_mb']:.2f} MB "
                     f"Memory allocated : {stats['mem_allocated']} MB "
                     f"Memory reserved : {stats['mem_reserved']} MB "
-                    # f" Flip: {stats['flip']:.4f}"
                 )
 
             # save stats as json
@@ -1115,6 +1119,8 @@ class Runner:
             for k, v in stats.items():
                 self.writer.add_scalar(f"{stage}/{k}", v, step)
             self.writer.flush()
+
+            return stats
 
     @torch.no_grad()
     def render_traj(self, step: int):
@@ -1280,6 +1286,63 @@ class Runner:
             )
         return renders
 
+    @torch.no_grad()
+    def rasterize(self, camera_state: CameraState, resolution: tuple[int, int]) -> torch.Tensor:
+        width, height = resolution[0], resolution[1] 
+        c2w = camera_state.c2w
+        K = camera_state.get_K((width, height))
+        c2w = torch.from_numpy(c2w).float().to("cuda")
+        K = torch.from_numpy(K).float().to("cuda")
+
+        # RENDER_MODE_MAP = {
+        #     "rgb": "RGB",
+        #     "depth(accumulated)": "D",
+        #     "depth(expected)": "ED",
+        #     "alpha": "RGB",
+        # }
+
+        render_colors, render_alphas, info = self.rasterize_splats(
+            camtoworlds=c2w[None],
+            Ks=K[None],
+            width=width,
+            height=height,
+            sh_degree=self.cfg.sh_degree,
+            near_plane=self.cfg.near_plane,
+            far_plane=self.cfg.far_plane,
+            render_mode="RGB",
+        )  # [1, H, W, 3]
+
+        # if render_tab_state.render_mode == "rgb":
+            # colors represented with sh are not guranteed to be in [0, 1]
+        render_colors = render_colors[0, ..., 0:3].clamp(0, 1)
+        renders = render_colors.cpu().numpy()
+        # elif render_tab_state.render_mode in ["depth(accumulated)", "depth(expected)"]:
+        #     # normalize depth to [0, 1]
+        #     depth = render_colors[0, ..., 0:1]
+        #     if render_tab_state.normalize_nearfar:
+        #         near_plane = render_tab_state.near_plane
+        #         far_plane = render_tab_state.far_plane
+        #     else:
+        #         near_plane = depth.min()
+        #         far_plane = depth.max()
+        #     depth_norm = (depth - near_plane) / (far_plane - near_plane + 1e-10)
+        #     depth_norm = torch.clip(depth_norm, 0, 1)
+        #     if render_tab_state.inverse:
+        #         depth_norm = 1 - depth_norm
+        #     renders = (
+        #         apply_float_colormap(depth_norm, render_tab_state.colormap)
+        #         .cpu()
+        #         .numpy()
+        #     )
+        # elif render_tab_state.render_mode == "alpha":
+        #     alpha = render_alphas[0, ..., 0:1]
+        #     if render_tab_state.inverse:
+        #         alpha = 1 - alpha
+        #     renders = (
+        #         apply_float_colormap(alpha, render_tab_state.colormap).cpu().numpy()
+        #     )
+        return renders
+
 
 def main(local_rank: int, world_rank, world_size: int, cfg: Config):
     if world_size > 1 and not cfg.disable_viewer:
@@ -1288,8 +1351,8 @@ def main(local_rank: int, world_rank, world_size: int, cfg: Config):
             print("Viewer is disabled in distributed training.")
 
     frozen_splats = None
-    cfg.data_factor = 16
-    for i in range(3):
+    cfg.data_factor = 4
+    for i in range(1):
         runner = Runner(local_rank, world_rank, world_size, cfg, frozen_splats)
 
         if cfg.ckpt is not None:
@@ -1313,6 +1376,8 @@ def main(local_rank: int, world_rank, world_size: int, cfg: Config):
             runner.viewer.complete()
             print("Viewer running... Ctrl+C to exit.")
             time.sleep(1000000)
+
+        
 
         del runner
         torch.cuda.empty_cache()
@@ -1356,15 +1421,39 @@ if __name__ == "__main__":
     )
     parser.add_argument(
         "--stop_viewer",
-        type=bool,
-        default=False,
+        action="store_true",
         help="Whether or not to stop the viewer at the end of the training"
     )
     parser.add_argument(
         "--eval_only",
-        type=bool,
-        default=False,
+        action="store_true",
         help="Inform that we are only doing the evaluation of a scene"
+    )
+    parser.add_argument(
+        "--max_steps",
+        type=int,
+        default=30_000,
+        help="Maximum number of training steps"
+    )
+    parser.add_argument(
+        "--save_steps",
+        type=int,
+        nargs="+",
+        default=[7000, 30000],
+        help="List of steps at which to save the model (e.g. --save_steps 7000 30000)"
+    )
+    parser.add_argument(
+        "--eval_steps",
+        type=int,
+        nargs="+",
+        default=[7000, 30000],
+        help="List of steps at which to run evaluation (e.g. --eval_steps 7000 30000)"
+    )
+    parser.add_argument(
+        "--chunk_size",
+        type=int,
+        default=50_000,
+        help="Chunk size for tree construction"
     )
     args = parser.parse_args()
 
@@ -1394,6 +1483,10 @@ if __name__ == "__main__":
     cfg.dataset_name = args.dataset_name
     cfg.stop_viewer = args.stop_viewer
     cfg.eval_only = args.eval_only
+    cfg.max_steps = args.max_steps
+    cfg.save_steps = args.save_steps
+    cfg.eval_steps = args.eval_steps
+    cfg.chunk_size = args.chunk_size
 
     # Import BilateralGrid and related functions based on configuration
     if cfg.use_bilateral_grid or cfg.use_fused_bilagrid:
@@ -1431,8 +1524,9 @@ if __name__ == "__main__":
 
     cli(main, cfg, verbose=True)
 
-
-'''["bicycle", "garden", "stump", "treehill", "room", "counter", "kitchen", "bonsai"]
+'''
+Scenes  : ["bicycle", "garden", "stump", "treehill", "room", "counter", "kitchen", "bonsai"]
+Train on all MipNerf scenes :
 SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name bicycle --stop_viewer True;
 SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name garden --stop_viewer True;
 SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name flowers --stop_viewer True;
@@ -1443,9 +1537,9 @@ SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name counter --stop
 SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name kitchen --stop_viewer True;
 SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name bonsai --stop_viewer True;
 
+Train on all tandt scenes :
 SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --dataset_name tandt_db --scene_name drjohnson --stop_viewer True;
 SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --dataset_name tandt_db --scene_name playroom --stop_viewer True;
 SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --dataset_name tandt_db --scene_name train --stop_viewer True;
 SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --dataset_name tandt_db --scene_name truck --stop_viewer True;
-python -m eval
 '''
