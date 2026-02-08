@@ -302,11 +302,23 @@ def build_tree(splats: Splats, chunk_size: int, save: bool = False, dir: str | N
   return tree, buffer
 
 if __name__ == "__main__":
-  splats = Splats().load("results/lapis/360_v2/bicycle/pt/splats_9999.pt", weights_only=False).cpu()
+  """ 
+  Tree creation can also be done separately from training, which can be useful for debugging and visualization.
+  To create a tree, simply run this file. It will load the splats from the specified path, build the tree structure, 
+  create the contiguous buffer memory, and save both the tree and buffer to disk.
+
+  Don't forget to update the IN_SPLATS_FILEPATH and OUT_DIR variables to point to the correct locations for your 
+  splats and where you want to save the tree and buffer.
+  """
+
+  IN_SPLATS_FILEPATH = "results/lapis/360_v2/bicycle/pt/splats_9999.pt"
+  OUT_DIR = "results/lapis/360_v2/bicycle/tree"
+
+  splats = Splats().load(IN_SPLATS_FILEPATH, weights_only=False).cpu()
   
   tree = _build_tree_structure(splats, 65_536)
   tree, buffer = _create_contiguous_buffer_memory_and_tree(splats, tree)
 
-  os.makedirs("results/lapis/360_v2/bicycle/tree", exist_ok=True)
-  tree.save("results/lapis/360_v2/bicycle/tree/tree.pkl")
-  buffer.save("results/lapis/360_v2/bicycle/tree/buffer.pkl")
+  os.makedirs(OUT_DIR, exist_ok=True)
+  tree.save(f"{OUT_DIR}/tree.pkl")
+  buffer.save(f"{OUT_DIR}/buffer.pkl")

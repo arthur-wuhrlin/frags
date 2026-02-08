@@ -1390,9 +1390,27 @@ if __name__ == "__main__":
     """
     Usage:
 
+    Train on all MipNerf scenes :
+    
     ```bash
-    # Single GPU training
-    CUDA_VISIBLE_DEVICES=9 python -m examples.simple_trainer default
+    SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name bicycle --stop_viewer True;
+    SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name garden --stop_viewer True;
+    SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name flowers --stop_viewer True;
+    SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name stump --stop_viewer True;
+    SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name treehill --stop_viewer True;
+    SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name room --stop_viewer True;
+    SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name counter --stop_viewer True;
+    SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name kitchen --stop_viewer True;
+    SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name bonsai --stop_viewer True;
+    ```
+
+    Train on all tandt scenes :
+    ```bash
+    SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --dataset_name tandt_db --scene_name drjohnson --stop_viewer True;
+    SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --dataset_name tandt_db --scene_name playroom --stop_viewer True;
+    SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --dataset_name tandt_db --scene_name train --stop_viewer True;
+    SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --dataset_name tandt_db --scene_name truck --stop_viewer True;
+    ```
 
     # Distributed training on 4 GPUs: Effectively 4x batch size so run 4x less steps.
     CUDA_VISIBLE_DEVICES=0,1,2,3 python simple_trainer.py default --steps_scaler 0.25
@@ -1523,23 +1541,3 @@ if __name__ == "__main__":
         assert cfg.with_eval3d, "Training with UT requires setting `with_eval3d` flag."
 
     cli(main, cfg, verbose=True)
-
-'''
-Scenes  : ["bicycle", "garden", "stump", "treehill", "room", "counter", "kitchen", "bonsai"]
-Train on all MipNerf scenes :
-SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name bicycle --stop_viewer True;
-SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name garden --stop_viewer True;
-SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name flowers --stop_viewer True;
-SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name stump --stop_viewer True;
-SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name treehill --stop_viewer True;
-SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name room --stop_viewer True;
-SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name counter --stop_viewer True;
-SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name kitchen --stop_viewer True;
-SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --scene_name bonsai --stop_viewer True;
-
-Train on all tandt scenes :
-SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --dataset_name tandt_db --scene_name drjohnson --stop_viewer True;
-SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --dataset_name tandt_db --scene_name playroom --stop_viewer True;
-SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --dataset_name tandt_db --scene_name train --stop_viewer True;
-SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --dataset_name tandt_db --scene_name truck --stop_viewer True;
-'''
