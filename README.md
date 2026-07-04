@@ -1,35 +1,44 @@
-# Distributed Gsplats
+# FRAGS
 
 ## Prerequisites
 - **Nvidia CUDA toolkit 12.4 required**
-- Tested with Python 3.12.8, pytorch-cuda 12.4.
+- Tested with Python 3.12.8, pytorch-cuda 12.6.
 
 ## Installation
 1. Clone the repository:
   ```bash
-  git clone https://github.com/yourusername/hybrid_rendering.git --recursive
-  cd hybrid_rendering
+  git clone https://github.com/arthur-wuhrlin/frags.git --recursive
+  cd frags
   ```
+  
 2. Create env
   ```bash
   conda create --name gsplat 
+  conda activate gsplat
   conda install pip
-  # Isolate torch and fused-ssim installation that cause problems
-  # For Windows; see (Pytorch website)[https://pytorch.org/get-started/locally/] for other platforms
-  pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu124
 
+  # Isolate torch and fused-ssim installation that cause problems
+  pip install torch torchvision torchaudio --index-url https://download.pytorch.org/whl/cu126
   pip install git+https://github.com/rahul-goel/fused-ssim/ --no-build-isolation
+
   pip install -r requirements.txt
+
   cd ./deps/gsplat
   pip install .
   ```
 
-## Usage
-1. Train the model:
-  ```bash
-  bash train.py
-  ```
-2. Run the code
-  ```bash
-  bash run.py
-  ```
+## Downloading datasets
+
+Downloading datasets can be done using helper script `download_dataset.py` and executing the command `python dataset_download.py`. Don't forget to modify the `dataset_names` variable in case you want to download specific datasets.
+
+## Training
+
+The training is done using `simple_trainer.py`, commands can be queried using `python simple_trainer.py -h`. For instance, to train on the scene `bicycle` from the `mipnerf360`dataset, one should call `SET CUDA_VISIBLE_DEVICES=0; python simple_trainer.py --dataset_name mipnerf360 --scene_name bicycle`.
+
+One can also use the `train.sh` file, it is mandatory to train with LapisGS backend as multiple training sessions will be launched.
+
+By default, the `gsplat_viewer` will activate and one can watch training in real time. It can be disabled by using the option `--stop_viewer`.
+
+Note : When launching training for multiple scenes at once don't forget to disable the viewer as it requires to be shut down by the user.
+
+At the end of the training, a tree is computed from the Gaussian Splatting scene. It will results in two files being reated : `tree.pkl`and `buffer.pkl`. The first one contains the tree structure and each node references an entry in the second file which contains the actual data of the Gaussians arranged in a contiguous buffer.
