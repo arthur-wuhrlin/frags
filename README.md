@@ -1,4 +1,21 @@
-# FRAGS
+# FRAGS: Fixed-budget Real-time Adaptive Gaussian Splatting
+
+[![ICME 2026](https://img.shields.io/badge/ICME-2026-blue)](https://icme2026.org/)
+
+**FRAGS** is a streaming framework for **Fixed-budget Real-time Adaptive Gaussian Splatting**, enabling real-time novel view synthesis for scenes of arbitrary size on memory-constrained devices. By dynamically streaming only the most relevant Gaussians to the client, FRAGS eliminates the need for large GPU memory allocations, making high-fidelity 3D rendering accessible without hardware limitations.
+
+This repository contains the official implementation of the paper:
+> *"FRAGS: Fixed-budget Real-time Adaptive Gaussian Splatting"* — **ICME 2026**
+
+---
+
+## Key Features
+- **Memory-efficient streaming**: Fixed GPU memory budget with slot-based replacement.
+- **Dynamic prioritization**: View-dependent heuristics for real-time relevance ranking.
+- **Scalability**: Supports scenes of arbitrary size, tested on the MipNerf dataset.
+- **Real-time performance**: Maintains high visual fidelity and fast rendering.
+
+---
 
 ## Prerequisites
 - **Nvidia CUDA toolkit 12.4 required**
