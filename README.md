@@ -41,4 +41,6 @@ By default, the `gsplat_viewer` will activate and one can watch training in real
 
 Note : When launching training for multiple scenes at once don't forget to disable the viewer as it requires to be shut down by the user.
 
-At the end of the training, a tree is computed from the Gaussian Splatting scene. It will results in two files being reated : `tree.pkl`and `buffer.pkl`. The first one contains the tree structure and each node references an entry in the second file which contains the actual data of the Gaussians arranged in a contiguous buffer.
+At the end of the training, a tree is computed from the Gaussian Splatting scene. It will results in two files being created : `tree.pkl`and `buffer.pkl`. The first one contains the tree structure and each node references an entry in the second file which contains the actual data of the Gaussians arranged in a contiguous buffer.
+
+The scene rendered can be changed in the `constants.py`file.
